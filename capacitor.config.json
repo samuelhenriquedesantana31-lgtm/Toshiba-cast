@@ -1,0 +1,9 @@
+{
+  "appId": "com.toshibacast.app",
+  "appName": "Toshiba Cast",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}
