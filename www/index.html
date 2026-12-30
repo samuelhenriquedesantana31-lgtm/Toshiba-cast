@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07111f">
+<title>Toshiba Cast — Versão 1.0</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#07111f;color:#edf5ff;font-family:Arial,sans-serif;padding:22px}
+main{max-width:900px;margin:auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+h1{margin:0;color:#66c7ff}
+.version{font-size:12px;font-weight:bold;letter-spacing:.5px;color:#a9dfff;background:#102b43;border:1px solid #28618a;padding:7px 10px;border-radius:999px;white-space:nowrap}
+p{color:#b7c8da;line-height:1.5}
+.panel{background:#101f32;border:1px solid #24415f;border-radius:16px;padding:18px;margin:18px 0}
+input[type=text],input[type=file]{width:100%;padding:13px;border-radius:10px;border:1px solid #355574;background:#091727;color:#fff;margin:8px 0 12px}
+button{border:0;border-radius:10px;padding:12px 16px;background:#168bd0;color:white;font-weight:bold;cursor:pointer;margin:4px 4px 4px 0}
+button:disabled{opacity:.5;cursor:wait}
+.preview{width:100%;aspect-ratio:16/9;background:#02070d;border-radius:12px;overflow:hidden}
+iframe{width:100%;height:100%;border:0}
+.note{font-size:13px;color:#9fb4c9}
+#status{white-space:pre-wrap;color:#8ed5ff}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+  <h1>Toshiba Cast</h1>
+  <span class="version">VERSÃO 1.0</span>
+</header>
+<p>Visualize sua apresentação do Canva e transforme cada página de um PDF em uma imagem PNG.</p>
+<section class="panel">
+<h2>1. Apresentação do Canva</h2>
+<label for="canva">Cole o link de visualização ou incorporação do Canva:</label>
+<input id="canva" type="text" placeholder="Cole aqui o link do Canva">
+<button id="load">Carregar apresentação</button>
+<div class="preview"><iframe id="viewer" allowfullscreen title="Prévia da apresentação"></iframe></div>
+<p class="note">Use um link público de visualização ou o endereço que aparece dentro do atributo <code>src</code> do código de incorporação do Canva. Não cole o código HTML completo.</p>
+</section>
+<section class="panel">
+<h2>2. Transformar slides em imagens</h2>
+<p>Exporte a apresentação no Canva como PDF e selecione o arquivo abaixo. O Toshiba Cast converterá cada página em PNG e reunirá as imagens em um arquivo ZIP.</p>
+<input id="pdf" type="file" accept="application/pdf">
+<button id="convert">Converter páginas em imagens PNG</button>
+<p id="status" role="status"></p>
+<p class="note">Aviso: por segurança do navegador, esta página não consegue ler diretamente os slides dentro do iframe do Canva. É necessário selecionar o PDF exportado. Depois, extraia o ZIP para acessar as imagens individualmente.</p>
+<p class="note">A conversão utiliza bibliotecas carregadas pela internet. Mantenha a conexão ativa durante o processo.</p>
+</section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+$('load').addEventListener('click',()=>{
+  let raw=$('canva').value.trim();
+  if(!raw){alert('Cole o link do Canva primeiro.');return;}
+  let url=raw;
+  const srcMatch=raw.match(/src\s*=\s*["']([^"']+)["']/i);
+  if(srcMatch) url=srcMatch[1].replace(/&amp;/g,'&').replace(/&#x2F;/g,'/');
+  if(!/^https:\/\/(www\.)?canva\.com\//i.test(url)){
+    alert('Não reconheci um link válido do Canva. Cole o link de visualização ou o código de incorporação.');return;
+  }
+  if(url.includes('/design/') && /\/view(?:\?|$)/.test(url) && !url.includes('embed')){
+    url=url.replace(/\/view(?:\?.*)?$/,'/view?embed');
+  }
+  $('viewer').src=url;
+});
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+$('convert').addEventListener('click',async()=>{
+  const file=$('pdf').files[0], status=$('status'), btn=$('convert');
+  if(!file){alert('Selecione o PDF exportado do Canva.');return;}
+  if(!window.pdfjsLib || !window.JSZip){status.textContent='Não foi possível carregar as bibliotecas. Verifique a conexão com a internet e atualize a página.';return;}
+  btn.disabled=true;status.textContent='Lendo o PDF...';
+  try{
+    const data=new Uint8Array(await file.arrayBuffer());
+    const pdf=await pdfjsLib.getDocument({data}).promise;
+    const zip=new JSZip();
+    for(let i=1;i<=pdf.numPages;i++){
+      status.textContent=`Convertendo página ${i} de ${pdf.numPages}...`;
+      const page=await pdf.getPage(i);
+      const viewport=page.getViewport({scale:2});
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+      await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      zip.file(`slide-${String(i).padStart(3,'0')}.png`,blob);
+      canvas.width=canvas.height=1;
+    }
+    status.textContent='Criando arquivo ZIP...';
+    const result=await zip.generateAsync({type:'blob'});
+    const link=document.createElement('a'), objectUrl=URL.createObjectURL(result);
+    link.href=objectUrl;link.download='toshiba-cast-slides.zip';document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+    status.textContent=`Concluído! ${pdf.numPages} imagens foram colocadas no arquivo ZIP. Extraia o ZIP para acessar os slides individualmente.`;
+  }catch(e){status.textContent='Erro ao converter o PDF: '+(e.message||e);}
+  finally{btn.disabled=false;}
+});
+</script>
+</body>
+</html>
