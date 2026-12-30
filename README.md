@@ -8,7 +8,7 @@ Aplicativo Android baseado na versão web original do Toshiba Cast.
 - Download das imagens reunidas em um arquivo ZIP.
 
 ## Gerar o APK
-O GitHub Actions gera automaticamente um APK de teste sempre que há uma alteração na branch `main), ou manualmente pela aba Actions usando o fluxo **Build Toshiba Cast APK**.
+O GitHub Actions gera automaticamente um APK de teste sempre que há uma alteração na branch `main`, ou manualmente pela aba Actions usando o fluxo **Build Toshiba Cast APK**.
 
 O arquivo fica disponível como artefato **Toshiba-Cast-APK** por 30 dias.
 
